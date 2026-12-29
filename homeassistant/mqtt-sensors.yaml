@@ -2,7 +2,7 @@ sensor:
   - name: "HWR Netzbezug Total"
     unique_id: hwr_netzbezug_total
     state_topic: "tele/<HWR_TASMOTA_TOPIC>/SENSOR"
-    value_template: "{{ value_json.HWR_Pow.Total_in | float(0) }}"
+    value_template: "{{ value_json.HWR_Pow.Total_in }}"
     unit_of_measurement: "kWh"
     device_class: energy
     state_class: total_increasing
@@ -10,7 +10,7 @@ sensor:
   - name: "HWR Netzeinspeisung Total"
     unique_id: hwr_netzeinspeisung_total
     state_topic: "tele/<HWR_TASMOTA_TOPIC>/SENSOR"
-    value_template: "{{ value_json.HWR_Pow.Total_out | float(0) }}"
+    value_template: "{{ value_json.HWR_Pow.Total_out }}"
     unit_of_measurement: "kWh"
     device_class: energy
     state_class: total_increasing
@@ -23,10 +23,18 @@ sensor:
     device_class: power
     state_class: measurement
 
+  - name: "HWR Gas Total"
+    unique_id: hwr_gas_total
+    state_topic: "tele/<HWR_TASMOTA_TOPIC>/SENSOR"
+    value_template: "{{ value_json.HWR_Gas.HWR_Gas_Bezug }}"
+    unit_of_measurement: "m³"
+    device_class: gas
+    state_class: total_increasing
+
   - name: "PV Erzeugung Total"
     unique_id: pv_erzeugung_total
     state_topic: "tele/<PV_TASMOTA_TOPIC>/SENSOR"
-    value_template: "{{ value_json.PV.PVG | float(0) }}"
+    value_template: "{{ value_json.PV.PVG }}"
     unit_of_measurement: "kWh"
     device_class: energy
     state_class: total_increasing

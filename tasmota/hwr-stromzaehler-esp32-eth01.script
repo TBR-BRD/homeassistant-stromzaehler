@@ -10,17 +10,20 @@ ws="WebSend [pvoutput.org]"
 
 >B
 =>sensor53 r
+;Set teleperiod to 20sec
 tper=20
 
->M 3
+; Meter 1: bitShake SmartMeterReader-UART, TX -> RXD/GPIO5 (SML, 9600 Baud)
+; Meter 2: Gaszaehler-Reedkontakt an GPIO4 gegen GND (interner Pull-up), 1 Impuls = 0,01 m3
+; Der Gas-Offset (+755405 = 7554,05 m3) gleicht den Impulszaehler an die Gasuhr an.
+; Beim Umzug auf ein neues Board den Impulszaehler mit "Sensor53 c1=<Impulse>" setzen.
+>M 2
 +1,5,s,0,9600,HWR_Pow
 +2,4,c,1,-50,HWR_Gas
-+3,15,c,1,-50,HWR_WB
-1,77070100010800ff@1000+33772000,HWR_Pow_Bezug,kWh,Total_in,4
+1,77070100010800ff@1000+33772000,HWR_Pow_Bezug,KWh,Total_in,4
 1,77070100100700ff@1,HWR_Pow_Leistung,W,Power_curr,16
-1,77070100020800ff@1000+31721000,HWR_Pow_Einspeisung,kWh,Total_out,4
-2,1-0:1.8.0*255(@100+756868,HWR_Gas_Bezug,cbm,HWR_Gas_Bezug,2
-3,1-0:1.8.0*255(@1000+1363500,HWR_WB_Bezug,kWh,HWR_WB_Bezug,1
+1,77070100020800ff@1000+31721000,HWR_Pow_Einspeisung,KWh,Total_out,4
+2,1-0:1.8.0*255(@100+755405,HWR_Gas_Bezug,cbm,HWR_Gas_Bezug,2
 #
 
 >S

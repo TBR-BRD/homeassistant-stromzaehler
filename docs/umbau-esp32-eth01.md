@@ -1,128 +1,181 @@
 # Umbau auf ESP32-ETH01
 
-Diese Anleitung beschreibt den Umbau des bestehenden WLAN-Stromzaehleradapters im Hauswirtschaftsraum auf einen kabelgebundenen ESP32-ETH01 sowie die Integration des bereits vorhandenen PV-ESP32-ETH01.
+Diese Anleitung beschreibt den Umbau des WLAN-Zaehleradapters im Hauswirtschaftsraum (ESP8266) auf einen kabelgebundenen ESP32-ETH01 / WT32-ETH01 (v1.4) und das Firmware-Update des bereits vorhandenen PV-Adapters. Sie basiert auf dem tatsaechlich durchgefuehrten Umbau im Dezember 2026.
 
 ## Zielbild
 
 ```text
-Itron Zweirichtungszaehler
-  -> bitShake UART-Lesekopf
-  -> ESP32-ETH01 mit Tasmota SML
-  -> Ethernet
-  -> MQTT Broker in Home Assistant
-  -> Home Assistant Energy
-
-PV-Zaehler
-  -> UART/SML-Lesekopf
-  -> ESP32-ETH01 mit Tasmota SML
-  -> Ethernet
-  -> MQTT Broker in Home Assistant
-  -> Home Assistant Energy
+Itron Zweirichtungszaehler --SML--> bitShake UART-Lesekopf --+
+Gaszaehler (Reedkontakt) --Impulse----------------------------+--> ESP32-ETH01 (Tasmota SML)
+DS18B20 Temperaturfuehler --1-Wire----------------------------+         |
+                                                                     Ethernet
+                                                                        |
+PV-Zaehler --SML--> UART-Lesekopf --> ESP32-ETH01 (Tasmota SML) --> MQTT-Broker in Home Assistant
+                                                                        |
+                                                               Home Assistant Energy
 ```
+
+## Bestand vor dem Umbau
+
+Der alte HWR-Adapter war ein ESP8266 mit Tasmota 12.4 per WLAN:
+
+| Funktion | GPIO (ESP8266) | Hinweis |
+| --- | --- | --- |
+| SML-Lesekopf | GPIO3 (RX0) | nicht GPIO5, wie frueher hier dokumentiert |
+| Gaszaehler | GPIO4 | Impulszaehler mit Pull-up |
+| D0-Zaehler Wallbox | GPIO15 | entfaellt, die Wallbox liefert ihre Werte inzwischen selbst |
+| DS18B20 | GPIO14 | lieferte nie Werte: das Tasmota-Image enthielt keinen DS18x20-Treiber |
 
 ## Hardware
 
-- ESP32-ETH01 oder WT32-ETH01
+- ESP32-ETH01 / WT32-ETH01 v1.4 (ESP32-D0WD-V3, Dual Core, 4 MB Flash)
 - bitShake SmartMeterReader-UART, 3 bis 5 V
-- stabile 5-V-Versorgung fuer das Ethernet-Board
-- kurze Dupont- oder Schraubklemmenleitung fuer `VCC`, `GND`, `TX`
-- Ethernet-Anschluss im Hauswirtschaftsraum
+- **stabiles 5-V-Netzteil** (mindestens 500 mA) fuer das Board
+- USB-Seriell-Adapter mit 3,3-V-Pegel zum Flashen (z. B. FTDI)
+- Ethernet-Anschluss am Einbauort
 
-## Anschluss
+## Belegung am ESP32-ETH01
 
-1. ESP32-ETH01 spannungsfrei machen.
-2. bitShake `GND` mit ESP32 `GND` verbinden.
-3. bitShake `VCC` mit der passenden Versorgung verbinden.
-4. bitShake `TX` mit ESP32 `GPIO5` verbinden.
-5. bitShake `RX` nicht anschliessen.
-6. Ethernet einstecken.
-7. Lesekopf auf die optische Schnittstelle des Zaehler setzen.
+| Leitung | Pin am ETH01 | Hinweis |
+| --- | --- | --- |
+| bitShake `TX` | `RXD` (= IO5) | bitShake `RX` bleibt offen |
+| bitShake `VCC` / `GND` | `3V3` / `GND` | 3,3 V schont den ESP32-Eingang |
+| Gas-Reedkontakt | `IO4` + `GND` | interner Pull-up per Script |
+| DS18B20 Daten | `IO14` | mit 4,7 kOhm nach 3V3 |
+| DS18B20 `VCC` / `GND` | `3V3` / `GND` | |
+| Netzteil | `5V` / `GND` | |
 
-Warum `TX -> GPIO5`: Im Tasmota-Script ist die SML-Schnittstelle als `+1,5,s,0,9600,...` definiert. Die `5` steht fuer GPIO5 als Empfangspin.
+Nicht verwenden:
 
-## Tasmota vorbereiten
+- `IO12`: Strapping-Pin. Ein Pull-up (z. B. vom DS18B20) laesst das Board nicht mehr starten.
+- `IO0`, `IO1`, `IO3`: Boot-Modus und serielle Konsole.
+- `IO2`, `IO15`: Strapping-Pins, als Eingang nur mit Vorsicht.
 
-1. Tasmota32 mit SML/Scripting-Unterstuetzung flashen.
-2. Weboberflaeche oeffnen.
-3. MQTT konfigurieren:
-   - Host: `<MQTT_HOST>`
-   - Port: `1883`
-   - User: Home-Assistant-MQTT-User
-   - Passwort: nicht ins Repo schreiben
-   - Topic fuer HWR z. B. auf `stromzaehler_hwr` setzen oder die Home-Assistant-YAML entsprechend anpassen
-4. TelePeriod auf 20 Sekunden setzen:
+## Firmware
+
+Verwendet wird die Tasmota-Firmware von ottelo mit SML-Treiber und Script-Interpreter:
+
+- Releases: <https://github.com/ottelo9/tasmota-sml-images/releases>
+- Datei: `tasmota32_ottelo_tas.zip` (Generic ESP32 mit Ethernet, Scripter). Die `_tc`-Variante nutzt TinyC statt Scripts und passt nicht zu den Scripts in diesem Repo.
+- Getestet mit Version 16.0.0.7 (Dezember 2026).
+
+### Flashen per USB (macOS/Linux mit esptool)
+
+Der Tasmota-Web-Flasher funktioniert laut ottelo derzeit nicht. esptool geht zuverlaessig:
+
+```bash
+uv venv esptool-venv && uv pip install --python esptool-venv/bin/python esptool
+```
+
+Anschluss zum Flashen:
+
+| USB-Seriell-Adapter | ESP32-ETH01 |
+| --- | --- |
+| `TX` | `RX0` (IO3) |
+| `RX` | `TX0` (IO1) |
+| `GND` | `GND` |
+| – | `IO0` an `GND` (Download-Modus) |
+
+**Wichtig:** Das Board ueber das 5-V-Netzteil versorgen, nicht ueber den 3V3-Ausgang des Adapters. Ein FTDI liefert dort nur etwa 50 bis 100 mA. Ergebnis sind Lesefehler beim Flashen und eine Neustartschleife, sobald Funk oder Ethernet starten. Nach einigen solchen Abstuerzen bleibt Tasmota dauerhaft im Safeboot haengen.
+
+```bash
+esptool --port /dev/cu.usbserial-XXXX chip-id
+esptool --port /dev/cu.usbserial-XXXX --baud 230400 write-flash 0x0 tasmota32_ottelo_tas.factory.bin
+```
+
+Der Adapter hat in der Regel keine Leitung an `EN`. Nach jedem esptool-Aufruf deshalb das Board einmal stromlos machen (Bruecke `IO0`-`GND` bleibt gesteckt, solange weiter geflasht wird). Zum Starten der Firmware die Bruecke entfernen und neu einschalten.
+
+### Grundeinrichtung ueber die serielle Konsole
+
+Ab Werk steht das Modul auf `ESP32-DevKit`, Ethernet ist also aus. Ueber den USB-Seriell-Adapter (115200 Baud) einstellen:
 
 ```text
-TelePeriod 20
+Module 5
+SetOption128 1
+Backlog DeviceName Stromzaehler-HWR-ETH; Topic stromzaehler_hwr
+Backlog TelePeriod 20; Timezone 99; TimeStd 0,0,10,1,3,60; TimeDst 0,0,3,1,2,120; MqttUser <MQTT_USER>
 ```
 
-5. Script aktivieren und speichern.
-6. Neustarten.
+- `Module 5` = WT32-Eth01, danach startet das Board neu und holt sich per DHCP eine Adresse.
+- `SetOption128 1` erlaubt Befehle ueber die HTTP-API (`/cm?cmnd=...`).
+- Ein Befehl wie `Topic` loest einen Neustart aus. Was danach in derselben `Backlog`-Zeile steht, geht verloren, deshalb zwei Zeilen.
+- Das MQTT-Passwort in der Weboberflaeche unter `Configuration -> MQTT` eintragen, nicht ins Repo.
+- DS18B20: `GPIO14 1312` (DS18x20).
 
-## Testbefehle
+### Neue Ethernet-MAC
 
-Hauswirtschaftsraum:
+Tasmota 16 leitet die Ethernet-MAC anders ab als aeltere Versionen: Statt Grund-MAC + 3 ist es jetzt eine lokal verwaltete Adresse (erstes Byte + 2, letztes Byte + 1). Der Router sieht deshalb ein neues Geraet und vergibt eine neue IP. Feste IP-Zuordnung im Router auf die neue MAC umstellen. Home Assistant erkennt das Geraet weiter ueber MQTT und die unveraenderte Grund-MAC.
+
+### Firmware-Update an einem laufenden WT32-ETH01
+
+**Kein Update ueber die Weboberflaeche (`Firmware Upgrade`).** Tasmota startet dafuer in den Safeboot, und dessen Minimalfirmware bringt am WT32-ETH01 kein Ethernet hoch. Das Geraet ist dann nicht mehr erreichbar und laesst sich nur noch per USB retten. Updates deshalb per USB mit dem Factory-Image wie oben flashen. In unserem Fall blieben dabei die Einstellungen und das Script erhalten. Vorher trotzdem sichern: `Configuration -> Backup Configuration` und das Script aus `Tools -> Edit Script` kopieren.
+
+## Script einspielen
+
+1. Script aus [`tasmota/hwr-stromzaehler-esp32-eth01.script`](../tasmota/hwr-stromzaehler-esp32-eth01.script) unter `Tools -> Edit Script` einfuegen.
+2. PVOutput-Key und System-ID eintragen (oder den `>T`-Teil entfernen).
+3. `Script enable` anhaken, speichern.
+4. Pruefen:
 
 ```bash
-curl http://<HWR_TASMOTA_IP>/cm?cmnd=Status%2010
+curl "http://<HWR_TASMOTA_IP>/cm?cmnd=Status%2010"
 ```
 
-PV:
+### Hinweis zu `smlj` in Tasmota 16
 
-```bash
-curl http://<PV_TASMOTA_IP>/cm?cmnd=Status%2010
-```
+Seit Tasmota 16 sendet der SML-Treiber einen Wert erst per MQTT, wenn der Zaehler ihn mindestens einmal geliefert hat. ottelo empfiehlt `smlj=smlj|8` im `>B`-Teil, um das alte Verhalten zurueckzuholen. **Hier bewusst nicht verwendet:** Ohne angeschlossenen Zaehler schickt das Script dann Nullwerte. Ein Zaehlerstand 0 und danach wieder der echte Wert erzeugt in Home Assistant Energy einen riesigen Sprung. Ohne `smlj` entfernt die Tasmota-Integration die Sensoren voruebergehend und legt sie mit denselben Entitaets-IDs wieder an, sobald Daten kommen.
 
-Erwartete Werte:
+## Umzug im Hauswirtschaftsraum
 
-- `HWR_Pow.Total_in`
-- `HWR_Pow.Power_curr`
-- `HWR_Pow.Total_out`
-- `PV.PVL`
-- `PV.PVG`
+1. Neues Board am Schreibtisch flashen und einrichten (siehe oben). MQTT erst nach dem Einbau aktivieren, sonst meldet sich das Board mit Nullwerten bei Home Assistant.
+2. Letzten Gas-Zaehlerstand des alten Adapters notieren.
+3. Alten Adapter abklemmen, neuen nach der Belegungstabelle anschliessen, Lesekopf aufsetzen.
+4. Gas-Impulszaehler setzen: `Sensor53 c1=<Impulse>` mit `Impulse = Zaehlerstand_m3 * 100 - 755405`.
+5. MQTT-Passwort eintragen und pruefen, ob die Werte in Home Assistant ankommen.
 
 ## Home Assistant
 
-1. MQTT-Integration aktivieren.
-2. Datei `homeassistant/mqtt-sensors.yaml` in die Home-Assistant-Konfiguration uebernehmen.
-3. In `configuration.yaml` einbinden:
+Mit Tasmota-Auto-Discovery legt Home Assistant die Sensoren selbst an. Ein neues Board hat eine andere MAC und damit neue Entitaeten (Suffix `_2`). Damit Vorlagen-Sensoren, Energy-Dashboard und Verbrauchszaehler-Helfer ohne Luecke weiterlaufen:
+
+1. Altes Tasmota-Geraet in Home Assistant entfernen.
+2. Die neuen Entitaeten auf die bisherigen Entitaets-IDs umbenennen.
+3. Optional Geraet in HA umbenennen (z. B. `Zaehler-HWR`) und die Sensoren nur `Bezug`, `Einspeisung`, `Leistung`, `Gas` nennen. Home Assistant stellt den Geraetenamen voran.
+
+Alternativ die MQTT-Sensoren aus [`homeassistant/mqtt-sensors.yaml`](../homeassistant/mqtt-sensors.yaml) verwenden:
 
 ```yaml
 mqtt: !include homeassistant/mqtt-sensors.yaml
 ```
 
-Falls bereits ein `mqtt:`-Block existiert, nur den `sensor:`-Teil uebernehmen.
+Energy-Dashboard:
 
-4. Home Assistant neu starten.
-5. Unter `Entwicklerwerkzeuge -> Zustaende` pruefen:
-   - `sensor.hwr_netzbezug_total`
-   - `sensor.hwr_netzeinspeisung_total`
-   - `sensor.pv_erzeugung_total`
-6. Energy-Dashboard konfigurieren:
-   - Netzverbrauch: `sensor.hwr_netzbezug_total`
-   - Rueckspeisung: `sensor.hwr_netzeinspeisung_total`
-   - Solarproduktion: `sensor.pv_erzeugung_total`
+- Netzverbrauch: `sensor.hwr_netzbezug_total`
+- Rueckspeisung: `sensor.hwr_netzeinspeisung_total`
+- Solarproduktion: `sensor.pv_erzeugung_total`
+- Gas: `sensor.hwr_gas_total`
 
 ## Fehlersuche
 
-Keine Werte:
+Keine Stromwerte:
 
 - Lesekopf drehen oder genauer aufsetzen.
-- GND pruefen.
-- TX des Lesekopfs muss an GPIO5.
-- Script muss aktiviert sein.
-- `Sensor53 r` in Tasmota-Konsole ausfuehren.
+- `TX` des Lesekopfs muss an `RXD` (IO5).
+- Script muss aktiviert sein; in der Konsole `Sensor53 r` ausfuehren.
 
-Werte kommen in Tasmota, aber nicht in Home Assistant:
+Neustartschleife oder nur Safeboot:
 
-- MQTT-Verbindung in Tasmota-Status pruefen.
-- Topic pruefen.
-- MQTT Explorer oder Home-Assistant-MQTT-Integration verwenden.
-- Home-Assistant-Sensor-Topics anpassen.
+- Versorgung pruefen (5-V-Netzteil, nicht 3V3 vom USB-Adapter).
+- Bleibt das Board im Safeboot, das Factory-Image erneut per USB schreiben.
+
+Board nicht im Netz:
+
+- Modul muss `WT32-Eth01` sein (`Module 5`).
+- Neue Ethernet-MAC im Router suchen (siehe oben).
+
+Werte in Tasmota, aber nicht in Home Assistant:
+
+- MQTT-Verbindung und Topic pruefen.
 
 Energy akzeptiert Sensor nicht:
 
-- Einheit muss `kWh` sein.
-- `device_class: energy`
-- `state_class: total_increasing`
-- Sensor muss numerische Werte liefern.
+- Einheit `kWh` bzw. `m³`, `device_class: energy` bzw. `gas`, `state_class: total_increasing`.

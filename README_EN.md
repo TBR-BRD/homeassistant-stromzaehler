@@ -4,7 +4,7 @@
 
 Documentation and example configurations for two Tasmota/ESP32 meter readers on the home network:
 
-- Utility room: grid draw and grid feed-in at the Itron bidirectional meter with a bitShake SmartMeterReader-UART.
+- Utility room: grid draw and grid feed-in at the Itron bidirectional meter with a bitShake SmartMeterReader-UART, plus a gas meter (pulses) and a DS18B20 temperature sensor.
 - PV system: PV generation of the 8 kW system with an ESP32-ETH01 / WT32-ETH01.
 
 ![Itron bidirectional meter with bitShake SmartMeterReader-UART on the optical port](docs/images/itron-zweirichtungszaehler-bitshake.jpg)
@@ -27,8 +27,8 @@ http://<HOME_ASSISTANT_IP>:8123/energy/overview
 
 | Task | IP | Hardware | Firmware | Readings |
 | --- | --- | --- | --- | --- |
-| Utility room grid meter | `<HWR_TASMOTA_IP>` | currently Tasmota/Wi-Fi, switch to ESP32-ETH01 planned | Tasmota | Draw, current power, feed-in |
-| PV generation | `<PV_TASMOTA_IP>` | WT32-ETH01 / ESP32-ETH01 | Tasmota | PV draw/meter reading, PV power, total PV generation |
+| Utility room grid meter + gas | `<HWR_TASMOTA_IP>` | previously ESP8266/Wi-Fi; new ESP32-ETH01 v1.4 prepared | Tasmota 16 (ottelo, Scripter) | Draw, current power, feed-in, gas, temperature |
+| PV generation | `<PV_TASMOTA_IP>` | WT32-ETH01 / ESP32-ETH01 | Tasmota 16 (ottelo, Scripter) | PV draw/meter reading, PV power, total PV generation |
 
 The bitShake UART reading head works with 3 to 5 V and sends the SML data serially to the ESP32.
 
@@ -47,22 +47,27 @@ When moving the utility room adapter to a new ESP32-ETH01 board, set the topic d
 - Similar projects use ESPHome or Tasmota, UART/SML and Home Assistant, e.g. [Afraskai/ESPHome_smartmeter](https://github.com/Afraskai/ESPHome_smartmeter) and the Home Assistant community example [PoESP32 SML Meter](https://community.home-assistant.io/t/integrate-sml-meter-using-poesp32-replaces-volkszahler-rpi/928723).
 - Home Assistant Energy expects long-term energy sensors with matching units and `state_class: total_increasing`. See [Home Assistant Electricity Grid](https://www.home-assistant.io/docs/energy/electricity-grid/).
 
-## Wiring the ESP32-ETH01 to the bitShake UART
+## Wiring the ESP32-ETH01
 
-Recommended wiring for Tasmota SML on the ESP32-ETH01:
+Pin assignment on the ESP32-ETH01 / WT32-ETH01:
 
-| bitShake SmartMeterReader-UART | ESP32-ETH01 / WT32-ETH01 |
-| --- | --- |
-| `VCC` / `3-5V` | `3V3` or a stable `5V`, depending on the board setup |
-| `GND` | `GND` |
-| `TX` of the reading head | `GPIO5` / ESP32 RX for Tasmota `+1,5,s,0,9600,...` |
-| `RX` of the reading head | not needed, leave unconnected |
+| Wire | ESP32-ETH01 / WT32-ETH01 | Note |
+| --- | --- | --- |
+| bitShake `TX` | `RXD` (= GPIO5) | Tasmota `+1,5,s,0,9600,...` |
+| bitShake `RX` | – | not needed, leave unconnected |
+| bitShake `VCC` / `GND` | `3V3` / `GND` | |
+| Gas reed contact | `IO4` + `GND` | Tasmota `+2,4,c,1,-50,...`, internal pull-up |
+| DS18B20 data | `IO14` | 4.7 kOhm to 3V3, Tasmota `GPIO14 1312` |
+| Power | `5V` / `GND` | stable power supply, at least 500 mA |
+
+Do not use `IO12` for the DS18B20: with a pull-up the board no longer boots.
 
 Notes:
 
 - The reading head sends data, so its `TX` is connected to the ESP32's RX GPIO.
 - The existing PV adapter uses GPIO `5` at 9600 baud.
-- The ESP32-ETH01 needs a stable power supply. Even if the Ethernet board is powered with 5 V, only 3.3 V-compatible UART logic may reach the ESP32 pin. According to its label, the bitShake UART reader is suitable for 3 to 5 V.
+- The ESP32-ETH01 needs a stable power supply. The 3V3 output of a USB serial adapter is not enough (boot loop as soon as radio/Ethernet start). According to its label, the bitShake UART reader is suitable for 3 to 5 V; powered from 3V3, its output stays safely within the ESP32's 3.3 V range.
+- The old ESP8266 adapter in the utility room had the reading head on GPIO3 (RX0), not GPIO5.
 - The reading head must sit exactly on the meter's optical interface (it is held magnetically). With the wrong orientation you get no or incomplete SML telegrams.
 
 ## OBIS codes
@@ -76,6 +81,7 @@ From the existing Tasmota script:
 | Grid draw meter reading | `1-0:1.8.0*255` | `HWR_Pow.Total_in` | kWh | Energy from the grid |
 | Current power | `1-0:16.7.0*255` | `HWR_Pow.Power_curr` | W | Instantaneous power |
 | Grid feed-in meter reading | `1-0:2.8.0*255` | `HWR_Pow.Total_out` | kWh | Energy to the utility |
+| Gas meter reading | pulse counter GPIO4 | `HWR_Gas.HWR_Gas_Bezug` | m³ | 1 pulse = 0.01 m³, offset matched to the gas meter |
 
 Live example from 2026-10-10:
 
@@ -113,9 +119,9 @@ Live example from 2026-10-10:
 
 ## Setting it up with Tasmota
 
-1. Flash the ESP32-ETH01 with Tasmota32, ideally with scripting/SML support.
-2. Configure Ethernet, e.g. via the web interface or the Tasmota console.
-3. Connect the reading head: `TX` of the bitShake UART reader to GPIO5, common `GND`, connect power.
+1. Flash the ESP32-ETH01 over USB with ottelo's `tasmota32_ottelo_tas` firmware ([releases](https://github.com/ottelo9/tasmota-sml-images/releases)), e.g. with esptool. Details in [`docs/umbau-esp32-eth01.md`](docs/umbau-esp32-eth01.md) (German).
+2. Set `Module 5` (WT32-Eth01) on the serial console; Ethernet then comes up via DHCP.
+3. Connect the reading head: `TX` of the bitShake UART reader to `RXD` (GPIO5), common `GND`, connect power.
 4. Enter the script under `Tools -> Edit Script`.
 5. Enable `Script enable` and save.
 6. Run `Sensor53 r` in the console or restart.
@@ -132,12 +138,21 @@ In Home Assistant under `Settings -> Dashboards -> Energy`:
 - Return to grid: `sensor.hwr_netzeinspeisung_total`
 - Solar production: `sensor.pv_erzeugung_total`
 
+- Gas: `sensor.hwr_gas_total`
+
 Instantaneous power values such as `Power_curr` or `PVL` are useful for dashboards, but Energy needs the cumulative kWh meter readings.
+
+## Important notes on Tasmota 16 on the WT32-ETH01
+
+- **No firmware update via the web interface.** Safeboot does not bring up Ethernet on the WT32-ETH01, so the device can then only be recovered over USB. Flash updates over USB with the factory image.
+- **New Ethernet MAC:** Tasmota 16 derives the Ethernet MAC differently, so the router hands out a new IP. Move the fixed address assignment in the router to the new MAC.
+- **`smlj=smlj|8` deliberately not set:** with it, the SML driver sends zeros when no meter data is available, which causes spikes in Home Assistant Energy.
+- **Meter readings without `float(0)`:** in the MQTT sensors a missing value would otherwise become 0 and also cause a spike.
 
 ## Files
 
 - [`tasmota/pv-esp32-eth01.script`](tasmota/pv-esp32-eth01.script): cleaned-up script for the existing PV adapter.
-- [`tasmota/hwr-stromzaehler-esp32-eth01.script`](tasmota/hwr-stromzaehler-esp32-eth01.script): script for the grid meter after moving to the ESP32-ETH01.
+- [`tasmota/hwr-stromzaehler-esp32-eth01.script`](tasmota/hwr-stromzaehler-esp32-eth01.script): script for the grid meter and gas after moving to the ESP32-ETH01.
 - [`homeassistant/mqtt-sensors.yaml`](homeassistant/mqtt-sensors.yaml): MQTT sensors for Home Assistant.
 - [`docs/umbau-esp32-eth01.md`](docs/umbau-esp32-eth01.md): detailed conversion guide (German).
 
