@@ -155,6 +155,7 @@ Instantaneous power values such as `Power_curr` or `PVL` are useful for dashboar
 - [`tasmota/hwr-stromzaehler-esp32-eth01.script`](tasmota/hwr-stromzaehler-esp32-eth01.script): script for the grid meter and gas after moving to the ESP32-ETH01.
 - [`homeassistant/mqtt-sensors.yaml`](homeassistant/mqtt-sensors.yaml): MQTT sensors for Home Assistant.
 - [`docs/umbau-esp32-eth01.md`](docs/umbau-esp32-eth01.md): detailed conversion guide (German).
+- [`docs/anschlussplan-hwr.html`](docs/anschlussplan-hwr.html): wiring plan for the utility room reader as an HTML page with diagram and checklist (German; download and open in a browser).
 
 ## Security
 

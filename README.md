@@ -155,6 +155,7 @@ Momentanleistungen wie `Power_curr` oder `PVL` sind hilfreich fuer Dashboards, a
 - [`tasmota/hwr-stromzaehler-esp32-eth01.script`](tasmota/hwr-stromzaehler-esp32-eth01.script): Script fuer Netzzaehler und Gas nach Umbau auf ESP32-ETH01.
 - [`homeassistant/mqtt-sensors.yaml`](homeassistant/mqtt-sensors.yaml): MQTT-Sensoren fuer Home Assistant.
 - [`docs/umbau-esp32-eth01.md`](docs/umbau-esp32-eth01.md): detaillierte Umbauanleitung.
+- [`docs/anschlussplan-hwr.html`](docs/anschlussplan-hwr.html): Anschlussplan des HWR-Lesers als HTML-Seite mit Skizze und Checkliste (herunterladen und im Browser oeffnen).
 
 ## Sicherheit
 
