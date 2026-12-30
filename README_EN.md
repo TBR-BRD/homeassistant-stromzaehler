@@ -27,7 +27,7 @@ http://<HOME_ASSISTANT_IP>:8123/energy/overview
 
 | Task | IP | Hardware | Firmware | Readings |
 | --- | --- | --- | --- | --- |
-| Utility room grid meter + gas | `<HWR_TASMOTA_IP>` | previously ESP8266/Wi-Fi; new ESP32-ETH01 v1.4 prepared | Tasmota 16 (ottelo, Scripter) | Draw, current power, feed-in, gas, temperature |
+| Utility room grid meter + gas | `<HWR_TASMOTA_IP>` | ESP32-ETH01 v1.4 (Ethernet), installed 2026-12-30; DS18B20 to follow | Tasmota 16 (ottelo, Scripter) | Draw, current power, feed-in, gas, temperature |
 | PV generation | `<PV_TASMOTA_IP>` | WT32-ETH01 / ESP32-ETH01 | Tasmota 16 (ottelo, Scripter) | PV draw/meter reading, PV power, total PV generation |
 
 The bitShake UART reading head works with 3 to 5 V and sends the SML data serially to the ESP32.

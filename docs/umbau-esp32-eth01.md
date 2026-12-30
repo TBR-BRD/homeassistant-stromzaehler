@@ -130,14 +130,15 @@ Seit Tasmota 16 sendet der SML-Treiber einen Wert erst per MQTT, wenn der Zaehle
 1. Neues Board am Schreibtisch flashen und einrichten (siehe oben). MQTT erst nach dem Einbau aktivieren, sonst meldet sich das Board mit Nullwerten bei Home Assistant.
 2. Letzten Gas-Zaehlerstand des alten Adapters notieren.
 3. Alten Adapter abklemmen, neuen nach der Belegungstabelle anschliessen, Lesekopf aufsetzen.
-4. Gas-Impulszaehler setzen: `Sensor53 c1=<Impulse>` mit `Impulse = Zaehlerstand_m3 * 100 - 755405`.
-5. MQTT-Passwort eintragen und pruefen, ob die Werte in Home Assistant ankommen.
+4. Gas-Impulszaehler setzen: `Sensor53 c1 <Impulse>` (mit Leerzeichen; die Form `c1=<Impulse>` antwortet mit `counter1: 0` und setzt nichts) mit `Impulse = Zaehlerstand_m3 * 100 - 755405`. Den letzten Stand liefert die Historie von `sensor.tasmota_hwr_gas_hwr_gas_bezug` in Home Assistant. Der Zaehler bleibt ueber Neustarts erhalten.
+5. Erst jetzt MQTT einschalten: `MqttPassword` und `MqttHost` setzen und pruefen, ob die Werte in Home Assistant ankommen.
+6. Den DS18B20 kann man spaeter nachruesten: GPIO14 ist schon als DS18x20 belegt. Ohne Fuehler steht beim Start im Log `DSB: Sensors found 0`.
 
 ## Home Assistant
 
-Mit Tasmota-Auto-Discovery legt Home Assistant die Sensoren selbst an. Ein neues Board hat eine andere MAC und damit neue Entitaeten (Suffix `_2`). Damit Vorlagen-Sensoren, Energy-Dashboard und Verbrauchszaehler-Helfer ohne Luecke weiterlaufen:
+Mit Tasmota-Auto-Discovery legt Home Assistant die Sensoren selbst an. Ein neues Board hat eine andere MAC und damit neue Entitaeten (Suffix `_2` oder mit dem Geraetenamen als Praefix, z. B. `sensor.stromzaehler_hwr_eth_hwr_pow_total_in`). Damit Vorlagen-Sensoren, Energy-Dashboard und Verbrauchszaehler-Helfer ohne Luecke weiterlaufen:
 
-1. Altes Tasmota-Geraet in Home Assistant entfernen.
+1. Altes Tasmota-Geraet in Home Assistant entfernen. Am saubersten geht das, indem man die gespeicherten (retained) Discovery-Topics `tasmota/discovery/<ALTE_MAC>/config` und `.../sensors` mit leerer Nachricht und `retain: true` ueberschreibt, z. B. per Aktion `mqtt.publish`. Dann entfernt die Integration das Geraet selbst, und es taucht nicht wieder auf.
 2. Die neuen Entitaeten auf die bisherigen Entitaets-IDs umbenennen.
 3. Optional Geraet in HA umbenennen (z. B. `Zaehler-HWR`) und die Sensoren nur `Bezug`, `Einspeisung`, `Leistung`, `Gas` nennen. Home Assistant stellt den Geraetenamen voran.
 

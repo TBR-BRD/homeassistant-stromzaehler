@@ -16,7 +16,7 @@ tper=20
 ; Meter 1: bitShake SmartMeterReader-UART, TX -> RXD/GPIO5 (SML, 9600 Baud)
 ; Meter 2: Gaszaehler-Reedkontakt an GPIO4 gegen GND (interner Pull-up), 1 Impuls = 0,01 m3
 ; Der Gas-Offset (+755405 = 7554,05 m3) gleicht den Impulszaehler an die Gasuhr an.
-; Beim Umzug auf ein neues Board den Impulszaehler mit "Sensor53 c1=<Impulse>" setzen.
+; Beim Umzug auf ein neues Board den Impulszaehler mit "Sensor53 c1 <Impulse>" (Leerzeichen, nicht "=") setzen.
 >M 2
 +1,5,s,0,9600,HWR_Pow
 +2,4,c,1,-50,HWR_Gas
