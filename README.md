@@ -27,7 +27,7 @@ http://<HOME_ASSISTANT_IP>:8123/energy/overview
 
 | Aufgabe | IP | Hardware | Firmware | Messwerte |
 | --- | --- | --- | --- | --- |
-| Hauswirtschaftsraum Netzzaehler + Gas | `<HWR_TASMOTA_IP>` | ESP32-ETH01 v1.4 (Ethernet), seit 2026-12-30 eingebaut; DS18B20 folgt | Tasmota 16 (ottelo, Scripter) | Bezug, aktuelle Leistung, Einspeisung, Gas, Temperatur |
+| Hauswirtschaftsraum Netzzaehler + Gas | `<HWR_TASMOTA_IP>` | ESP32-ETH01 v1.4 (Ethernet), seit 2026-12-30 eingebaut, DS18B20 seit 2026-12-31 | Tasmota 16 (ottelo, Scripter) | Bezug, aktuelle Leistung, Einspeisung, Gas, Temperatur |
 | PV-Erzeugung | `<PV_TASMOTA_IP>` | WT32-ETH01 / ESP32-ETH01 | Tasmota 16 (ottelo, Scripter) | PV-Bezug/Zaehlerstand, PV-Leistung, PV-Gesamterzeugung |
 
 Der bitShake-UART-Lesekopf arbeitet mit 3 bis 5 V und liefert die SML-Daten seriell an den ESP32.
